@@ -67,6 +67,54 @@ class ApiKeyDialog(QDialog):
         return self.provider_combo.currentData(), self.key_edit.text().strip()
 
 
+class SettingsDialog(QDialog):
+    """Manage API keys for every provider and pick the default. Saved per-user."""
+
+    def __init__(self, cfg: dict, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Screen Tutor - API keys & provider")
+        cfg = dict(cfg)
+        cfg.setdefault("keys", {})
+
+        self.provider_combo = QComboBox()
+        for key, pcfg in PROVIDERS.items():
+            self.provider_combo.addItem(pcfg["label"], key)
+        self.provider_combo.setCurrentIndex(
+            max(0, self.provider_combo.findData(cfg.get("provider", "mistral")))
+        )
+
+        self.edits = {}
+        form = QFormLayout()
+        form.addRow("Default provider:", self.provider_combo)
+        for key, pcfg in PROVIDERS.items():
+            edit = QLineEdit()
+            edit.setEchoMode(QLineEdit.EchoMode.Password)
+            edit.setPlaceholderText(f"{pcfg['key_env']} (leave blank to keep/remove)")
+            edit.setText(cfg["keys"].get(key, ""))
+            form.addRow(pcfg["label"], edit)
+            self.edits[key] = edit
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel("Keys are stored only in your Windows profile (%APPDATA%\\ScreenTutor\\config.json)."))
+        layout.addLayout(form)
+        layout.addWidget(buttons)
+
+    def apply_to(self, cfg: dict):
+        cfg["provider"] = self.provider_combo.currentData()
+        keys = cfg.setdefault("keys", {})
+        for key, edit in self.edits.items():
+            text = edit.text().strip()
+            if text:
+                keys[key] = text
+            else:
+                keys.pop(key, None)
+        return cfg
+
+
 class ResultWindow(QWidget):
     """Shows the model answer. Emits reaskRequested(provider) when the dropdown changes."""
 

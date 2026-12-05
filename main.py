@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import QApplication, QMenu, QStyle, QSystemTrayIcon
 from capture import RegionSelector, capture_region_base64_png
 from config import load_config, save_config
 from llm import DEFAULT_PROVIDER, PROVIDERS, VisionWorker, get_api_key
-from ui import ApiKeyDialog, ResultWindow
+from ui import ApiKeyDialog, ResultWindow, SettingsDialog
 
 HOTKEY_TEXT = "Ctrl+Shift+Space"
 MUTEX_NAME = "Local\\ScreenTutor_SingleInstance"
@@ -79,9 +79,12 @@ class ScreenTutor:
         menu = QMenu()
         capture_action = QAction(f"Capture region ({HOTKEY_TEXT})", menu)
         capture_action.triggered.connect(self.begin_capture)
+        settings_action = QAction("API keys / provider...", menu)
+        settings_action.triggered.connect(self.open_settings)
         quit_action = QAction("Quit", menu)
         quit_action.triggered.connect(self._quit)
         menu.addAction(capture_action)
+        menu.addAction(settings_action)
         menu.addAction(quit_action)
         self.tray.setContextMenu(menu)
         self.tray.setToolTip("Screen Tutor")
@@ -90,6 +93,16 @@ class ScreenTutor:
     def _quit(self):
         ctypes.windll.user32.UnregisterHotKey(None, HOTKEY_ID)
         self.app.quit()
+
+    def open_settings(self):
+        cfg = load_config()
+        dlg = SettingsDialog(cfg)
+        if dlg.exec() == SettingsDialog.DialogCode.Accepted:
+            save_config(dlg.apply_to(cfg))
+            self.provider = cfg.get("provider", self.provider)
+            self.tray.showMessage(
+                "Screen Tutor", "Settings saved.", QSystemTrayIcon.MessageIcon.Information, 3000
+            )
 
     def on_hotkey(self):
         # Runs on the GUI thread via the native event filter.

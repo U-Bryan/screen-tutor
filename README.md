@@ -13,9 +13,14 @@ pip install -r requirements.txt
 ```
 
 No `.env` file is needed: on first launch the app shows a dialog asking for your
-provider (Mistral or OpenAI) and API key. The key is saved **in your Windows profile**
-(`%APPDATA%\ScreenTutor\config.json`), never next to the app, so the app folder stays
-portable — copy `ScreenTutor.exe` anywhere (e.g. Desktop) and it will not ask again.
+provider (Mistral, OpenAI, or Google Gemini) and API key. Keys are saved **in your
+Windows profile** (`%APPDATA%\ScreenTutor\config.json`), never next to the app, so the
+app folder stays portable — copy `ScreenTutor.exe` anywhere (e.g. Desktop) and it will
+not ask again.
+
+To add or change keys later (e.g. add a Gemini key), right-click the tray icon →
+**API keys / provider...** and set the default provider. The result window's dropdown
+also re-asks the current image with a different provider.
 
 A `.env` file (see `.env.example`) still works as an optional fallback; keys are never
 hardcoded and `.env` is git-ignored.
@@ -44,6 +49,7 @@ The window is frameless and draggable — grab its background/title area to move
 |---|---|---|---|
 | Mistral (default) | `https://api.mistral.ai/v1` | `pixtral-large-latest` | `MISTRAL_API_KEY` |
 | OpenAI | SDK default | `gpt-4o-mini` | `OPENAI_API_KEY` |
+| Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai/` | `gemini-2.0-flash` | `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) |
 
 ## Build (one-file exe)
 

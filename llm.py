@@ -27,6 +27,12 @@ PROVIDERS = {
         # None -> use the SDK default base_url.
         "base_url": None,
     },
+    "gemini": {
+        "label": "Google Gemini (gemini-2.0-flash)",
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+        "model": "gemini-2.0-flash",
+        "key_env": "GEMINI_API_KEY",
+    },
 }
 
 DEFAULT_PROVIDER = get_saved_provider()
@@ -39,6 +45,8 @@ if DEFAULT_PROVIDER not in PROVIDERS:
 def get_api_key(provider: str) -> str:
     # 1) per-user saved config, 2) environment / .env fallback
     key = get_saved_key(provider) or os.getenv(PROVIDERS[provider]["key_env"])
+    if provider == "gemini" and not key:
+        key = os.getenv("GOOGLE_API_KEY")
     if not key:
         raise RuntimeError(
             f"Missing API key for '{provider}'. Enter it in the app's startup dialog "
