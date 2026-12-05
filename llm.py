@@ -92,7 +92,8 @@ PROVIDERS: dict[str, dict[str, Any]] = {
     "mistral": {
         "label": "Mistral Pixtral",
         "base_url": "https://api.mistral.ai/v1",
-        "model": "pixtral-large-latest",
+        # pixtral-large-latest was retired by Mistral (400 Invalid model); use pixtral-12b-latest
+        "model": "pixtral-12b-latest",
         "env_vars": ["MISTRAL_API_KEY"],
         "requires_key": True,
     },
