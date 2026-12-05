@@ -10,18 +10,15 @@ draggable, always-on-top window with Markdown rendering.
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-copy .env.example .env   & REM then edit .env and add your keys
 ```
 
-`.env` must contain:
+No `.env` file is needed: on first launch the app shows a dialog asking for your
+provider (Mistral or OpenAI) and API key. The key is saved **in your Windows profile**
+(`%APPDATA%\ScreenTutor\config.json`), never next to the app, so the app folder stays
+portable — copy `ScreenTutor.exe` anywhere (e.g. Desktop) and it will not ask again.
 
-```
-MISTRAL_API_KEY=...
-OPENAI_API_KEY=...
-DEFAULT_PROVIDER=mistral    # or: openai
-```
-
-Keys are read from `.env` via python-dotenv — never hardcoded. `.env` is git-ignored.
+A `.env` file (see `.env.example`) still works as an optional fallback; keys are never
+hardcoded and `.env` is git-ignored.
 
 ## Run
 
@@ -56,7 +53,9 @@ pip install pyinstaller
 build.bat
 ```
 
-Output: `dist\ScreenTutor.exe` (windowed, no console).
+Output: `dist\ScreenTutor.exe` (windowed, no console). Double-click it: a tray icon
+appears, and on first run a dialog asks for your API key (saved in your profile, so it
+is not asked again). Press **Ctrl+Shift+Space** to capture.
 
 ## Files
 

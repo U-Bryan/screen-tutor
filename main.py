@@ -14,8 +14,9 @@ from PyQt6.QtGui import QAction
 from PyQt6.QtWidgets import QApplication, QMenu, QStyle, QSystemTrayIcon
 
 from capture import RegionSelector, capture_region_base64_png
-from llm import DEFAULT_PROVIDER, VisionWorker
-from ui import ResultWindow
+from config import load_config, save_config
+from llm import DEFAULT_PROVIDER, PROVIDERS, VisionWorker, get_api_key
+from ui import ApiKeyDialog, ResultWindow
 
 HOTKEY_TEXT = "Ctrl+Shift+Space"
 MUTEX_NAME = "Local\\ScreenTutor_SingleInstance"
@@ -186,6 +187,26 @@ def main():
         sys.exit(0)
 
     tutor = ScreenTutor(app)
+
+    # Ask for the API key only if we don't already have one saved for the provider.
+    cfg = load_config()
+    provider = cfg.get("provider", DEFAULT_PROVIDER)
+    if provider not in PROVIDERS:
+        provider = "mistral"
+    try:
+        get_api_key(provider)
+    except RuntimeError:
+        dlg = ApiKeyDialog(provider, cfg.get("keys", {}))
+        if dlg.exec() == ApiKeyDialog.DialogCode.Accepted:
+            new_provider, key = dlg.values()
+            if key:
+                cfg["provider"] = new_provider
+                cfg.setdefault("keys", {})[new_provider] = key
+                save_config(cfg)
+                tutor.provider = new_provider
+        else:
+            print("No API key provided; running anyway - you will be asked again next start.", flush=True)
+
     tutor.start()
     sys.exit(app.exec())
 

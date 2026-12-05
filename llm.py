@@ -6,7 +6,9 @@ from dotenv import load_dotenv
 from openai import OpenAI
 from PyQt6.QtCore import QThread, pyqtSignal
 
-# override=True so .env always wins over stale system environment variables.
+from config import get_saved_key, get_saved_provider
+
+# Optional fallback only; the saved per-user config takes precedence.
 load_dotenv(override=True)
 
 PROMPT = "Answer the question in this image. Give the answer first, then a concise explanation."
@@ -27,16 +29,20 @@ PROVIDERS = {
     },
 }
 
-DEFAULT_PROVIDER = os.getenv("DEFAULT_PROVIDER", "mistral").strip().lower()
+DEFAULT_PROVIDER = get_saved_provider()
+if os.getenv("DEFAULT_PROVIDER"):
+    DEFAULT_PROVIDER = os.getenv("DEFAULT_PROVIDER").strip().lower()
 if DEFAULT_PROVIDER not in PROVIDERS:
     DEFAULT_PROVIDER = "mistral"
 
 
 def get_api_key(provider: str) -> str:
-    key = os.getenv(PROVIDERS[provider]["key_env"])
+    # 1) per-user saved config, 2) environment / .env fallback
+    key = get_saved_key(provider) or os.getenv(PROVIDERS[provider]["key_env"])
     if not key:
         raise RuntimeError(
-            f"Missing API key: set {PROVIDERS[provider]['key_env']} in your .env file."
+            f"Missing API key for '{provider}'. Enter it in the app's startup dialog "
+            f"(or set {PROVIDERS[provider]['key_env']} in a .env file)."
         )
     return key
 

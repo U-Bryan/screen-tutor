@@ -5,8 +5,12 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QGuiApplication, QMouseEvent
 from PyQt6.QtWidgets import (
     QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QPushButton,
     QTextBrowser,
     QVBoxLayout,
@@ -23,6 +27,44 @@ pre { background: #2a2a2a; padding: 8px; border-radius: 4px; }
 a { color: #8ecbff; }
 strong { color: #fff; }
 """
+
+
+class ApiKeyDialog(QDialog):
+    """Startup dialog: choose provider and enter its API key. Saved per-user, not next to the exe."""
+
+    def __init__(self, current_provider: str, saved_keys: dict, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Screen Tutor - API key")
+        self.provider_combo = QComboBox()
+        for key, cfg in PROVIDERS.items():
+            self.provider_combo.addItem(cfg["label"], key)
+        self.provider_combo.setCurrentIndex(self.provider_combo.findData(current_provider))
+
+        self.key_edit = QLineEdit()
+        self.key_edit.setEchoMode(QLineEdit.EchoMode.Password)
+        self.key_edit.setPlaceholderText("paste your API key")
+
+        form = QFormLayout()
+        form.addRow("Provider:", self.provider_combo)
+        form.addRow("API key:", self.key_edit)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel("Screen Tutor needs an API key. It is stored only in your Windows profile\n"
+                                "(%APPDATA%\\ScreenTutor\\config.json), never next to the app."))
+        layout.addLayout(form)
+        layout.addWidget(buttons)
+
+        self.provider_combo.currentIndexChanged.connect(
+            lambda _i: self.key_edit.setText(saved_keys.get(self.provider_combo.currentData(), ""))
+        )
+        self.key_edit.setText(saved_keys.get(current_provider, ""))
+
+    def values(self):
+        return self.provider_combo.currentData(), self.key_edit.text().strip()
 
 
 class ResultWindow(QWidget):
