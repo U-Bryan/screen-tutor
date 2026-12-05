@@ -18,6 +18,8 @@ from llm import DEFAULT_PROVIDER, VisionWorker
 from ui import ResultWindow
 
 HOTKEY_TEXT = "Ctrl+Shift+Space"
+MUTEX_NAME = "Local\\ScreenTutor_SingleInstance"
+ERROR_ALREADY_EXISTS = 183
 WM_HOTKEY = 0x0312
 MOD_CONTROL = 0x0002
 MOD_SHIFT = 0x0004
@@ -158,10 +160,31 @@ class ScreenTutor:
         self.result_window.show_error(message)
 
 
+def acquire_single_instance():
+    """Return the mutex handle, or None if another instance already holds it."""
+    kernel32 = ctypes.windll.kernel32
+    handle = kernel32.CreateMutexW(None, True, MUTEX_NAME)
+    if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
+        return None
+    return handle
+
+
 def main():
     app = QApplication(sys.argv)
     # Keep running even when the overlay closes with no other window visible.
     app.setQuitOnLastWindowClosed(False)
+
+    mutex = acquire_single_instance()
+    if mutex is None:
+        from PyQt6.QtWidgets import QMessageBox
+        QMessageBox.warning(
+            None,
+            "Screen Tutor",
+            "Screen Tutor is already running.\n"
+            "Use the system-tray icon (or press Ctrl+Shift+Space) instead of launching it again.",
+        )
+        sys.exit(0)
+
     tutor = ScreenTutor(app)
     tutor.start()
     sys.exit(app.exec())
