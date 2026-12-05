@@ -131,8 +131,11 @@ QPushButton#StopBtn {
 }
 QTextBrowser {
     background-color: #18181b;
+    color: #f4f4f5;
     border: none;
     padding: 6px 10px;
+    selection-background-color: #2563eb;
+    selection-color: #ffffff;
 }
 QLineEdit#FollowUpInput {
     background-color: #202026;
