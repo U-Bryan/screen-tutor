@@ -1,0 +1,144 @@
+"""Screen Tutor - global hotkey screen capture + vision model Q&A.
+
+Hotkey: Ctrl+Shift+Space  ->  drag a region  ->  answer appears in a draggable window.
+The hotkey uses the Win32 RegisterHotKey API (no third-party hook thread).
+"""
+
+import ctypes
+import sys
+import traceback
+from ctypes import wintypes
+
+from PyQt6.QtCore import QAbstractNativeEventFilter, QRect
+from PyQt6.QtWidgets import QApplication
+
+from capture import RegionSelector, capture_region_base64_png
+from llm import DEFAULT_PROVIDER, VisionWorker
+from ui import ResultWindow
+
+HOTKEY_TEXT = "Ctrl+Shift+Space"
+WM_HOTKEY = 0x0312
+MOD_CONTROL = 0x0002
+MOD_SHIFT = 0x0004
+MOD_NOREPEAT = 0x4000
+VK_SPACE = 0x20
+HOTKEY_ID = 1
+
+
+class WinHotkeyFilter(QAbstractNativeEventFilter):
+    """Catches WM_HOTKEY posted to the GUI thread by RegisterHotKey."""
+
+    def __init__(self, on_hotkey):
+        super().__init__()
+        self._on_hotkey = on_hotkey
+
+    def nativeEventFilter(self, eventType, message):
+        if eventType == b"windows_generic_MSG":
+            msg = wintypes.MSG.from_address(int(message))
+            if msg.message == WM_HOTKEY and msg.wParam == HOTKEY_ID:
+                self._on_hotkey()
+                return True, 0
+        return False, 0
+
+
+class ScreenTutor:
+    def __init__(self, app: QApplication):
+        self.app = app
+        self.provider = DEFAULT_PROVIDER
+        self.selector: RegionSelector | None = None
+        self.worker: VisionWorker | None = None
+        self.result_window: ResultWindow | None = None
+        self.filter = WinHotkeyFilter(self.on_hotkey)
+
+    def start(self):
+        user32 = ctypes.windll.user32
+        ok = user32.RegisterHotKey(None, HOTKEY_ID, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, VK_SPACE)
+        if not ok:
+            err = ctypes.GetLastError()
+            print(f"Failed to register hotkey {HOTKEY_TEXT} (error {err}). "
+                  "Is another app using it?", flush=True)
+            sys.exit(1)
+        self.app.installNativeEventFilter(self.filter)
+        print(f"Screen Tutor running. Press {HOTKEY_TEXT} to capture a region. Ctrl+C in console to quit.", flush=True)
+
+    def on_hotkey(self):
+        # Runs on the GUI thread via the native event filter.
+        try:
+            print("hotkey fired", flush=True)
+            self.begin_capture()
+        except Exception:
+            traceback.print_exc()
+
+    def begin_capture(self):
+        # Ignore if a live selection overlay is already up.
+        if self.selector is not None and self.selector.isVisible():
+            return
+        self.selector = RegionSelector()
+        self.selector.regionSelected.connect(self.on_region_selected)
+        self.selector.destroyed.connect(self._on_selector_destroyed)
+        self.selector.show()
+        self.selector.activateWindow()
+        self.selector.raise_()
+        print("overlay shown", flush=True)
+
+    def _on_selector_destroyed(self):
+        self.selector = None
+
+    def on_region_selected(self, rect: QRect):
+        self.selector = None
+        try:
+            image_b64 = capture_region_base64_png(rect)
+        except Exception as exc:
+            traceback.print_exc()
+            self.show_error(f"Capture failed - {type(exc).__name__}: {exc}")
+            return
+        self.ask(image_b64, self.provider)
+
+    def ask(self, image_b64: str, provider: str):
+        self.provider = provider
+        if self.worker is not None and self.worker.isRunning():
+            self.worker.quit()
+            self.worker.wait(3000)
+        self.show_result_window(image_b64, provider)
+        self.result_window.show_loading()
+
+        self.worker = VisionWorker(provider, image_b64)
+        self.worker.finished.connect(self.on_answer)
+        self.worker.error.connect(self.on_error)
+        self.worker.start()
+
+    def show_result_window(self, image_b64: str, provider: str):
+        if self.result_window is not None:
+            self.result_window.close()
+        self.result_window = ResultWindow(image_b64, provider)
+        self.result_window.reaskRequested.connect(
+            lambda p: self.ask(self.result_window._image, p)
+        )
+        self.result_window.show()
+
+    def on_answer(self, text: str):
+        if self.result_window is not None:
+            self.result_window.show_result(text)
+
+    def on_error(self, message: str):
+        print(f"API error: {message}", flush=True)
+        self.show_error(message)
+
+    def show_error(self, message: str):
+        if self.result_window is None:
+            self.result_window = ResultWindow("", self.provider)
+            self.result_window.show()
+        self.result_window.show_error(message)
+
+
+def main():
+    app = QApplication(sys.argv)
+    # Keep running even when the overlay closes with no other window visible.
+    app.setQuitOnLastWindowClosed(False)
+    tutor = ScreenTutor(app)
+    tutor.start()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

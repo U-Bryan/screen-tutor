@@ -1,0 +1,5 @@
+PyQt6>=6.6
+mss>=9.0
+openai>=1.30
+python-dotenv>=1.0
+markdown>=3.5
