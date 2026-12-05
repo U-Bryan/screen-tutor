@@ -30,7 +30,8 @@ Keys are read from `.env` via python-dotenv — never hardcoded. `.env` is git-i
 python main.py
 ```
 
-Press **Ctrl+Shift+Space**, drag a rectangle over the question, release.
+Press **Ctrl+Shift+Space** (or right-click the system-tray icon → **Capture region**),
+drag a rectangle over the question, release. The tray icon also has a **Quit** menu item.
 The result window shows the answer (answer first, then explanation), with:
 
 - **Copy** — copies the raw Markdown answer to the clipboard

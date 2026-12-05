@@ -10,7 +10,8 @@ import traceback
 from ctypes import wintypes
 
 from PyQt6.QtCore import QAbstractNativeEventFilter, QRect
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtGui import QAction
+from PyQt6.QtWidgets import QApplication, QMenu, QStyle, QSystemTrayIcon
 
 from capture import RegionSelector, capture_region_base64_png
 from llm import DEFAULT_PROVIDER, VisionWorker
@@ -51,15 +52,41 @@ class ScreenTutor:
         self.filter = WinHotkeyFilter(self.on_hotkey)
 
     def start(self):
+        self._setup_tray()
         user32 = ctypes.windll.user32
         ok = user32.RegisterHotKey(None, HOTKEY_ID, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, VK_SPACE)
         if not ok:
             err = ctypes.GetLastError()
-            print(f"Failed to register hotkey {HOTKEY_TEXT} (error {err}). "
-                  "Is another app using it?", flush=True)
-            sys.exit(1)
+            msg = f"Could not register {HOTKEY_TEXT} (error {err}) - another instance may be running."
+            print(msg, flush=True)
+            self.tray.showMessage("Screen Tutor", msg, QSystemTrayIcon.MessageIcon.Warning, 8000)
         self.app.installNativeEventFilter(self.filter)
-        print(f"Screen Tutor running. Press {HOTKEY_TEXT} to capture a region. Ctrl+C in console to quit.", flush=True)
+        print(f"Screen Tutor running. Press {HOTKEY_TEXT} to capture a region.", flush=True)
+        self.tray.showMessage(
+            "Screen Tutor",
+            f"Running in the tray. Press {HOTKEY_TEXT} to capture a region.",
+            QSystemTrayIcon.MessageIcon.Information,
+            5000,
+        )
+
+    def _setup_tray(self):
+        self.tray = QSystemTrayIcon(
+            QApplication.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon), self.app
+        )
+        menu = QMenu()
+        capture_action = QAction(f"Capture region ({HOTKEY_TEXT})", menu)
+        capture_action.triggered.connect(self.begin_capture)
+        quit_action = QAction("Quit", menu)
+        quit_action.triggered.connect(self._quit)
+        menu.addAction(capture_action)
+        menu.addAction(quit_action)
+        self.tray.setContextMenu(menu)
+        self.tray.setToolTip("Screen Tutor")
+        self.tray.show()
+
+    def _quit(self):
+        ctypes.windll.user32.UnregisterHotKey(None, HOTKEY_ID)
+        self.app.quit()
 
     def on_hotkey(self):
         # Runs on the GUI thread via the native event filter.
