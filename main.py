@@ -373,6 +373,12 @@ class ScreenTutor:
         entry = self.history[self.history_idx]
         entry.provider = provider
         entry.mode = mode
+        # Persist as the new default so the next capture uses it too
+        self.provider = provider
+        self.mode = mode
+        self.cfg["provider"] = provider
+        self.cfg["mode"] = mode
+        save_config(self.cfg)
         self._run_fresh_query(entry)
 
     def on_followup(self, text: str) -> None:
